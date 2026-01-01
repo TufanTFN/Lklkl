@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus P2P v36.0</title>
+    <style>
+        :root { --gold: #f3ba2f; --bg: #0b0e11; --card: #1e2329; --red: #f6465d; --green: #0ecb81; --white: #ffffff; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--white); margin: 0; padding: 10px; }
+        .container { width: 100%; max-width: 500px; margin: auto; }
+        .card { background: var(--card); padding: 15px; border-radius: 12px; margin-bottom: 12px; border: 1px solid #333; }
+        input, select, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #444; background: #2b3139; color: #fff; box-sizing: border-box; }
+        button { background: var(--gold); color: #000; font-weight: bold; border: none; cursor: pointer; transition: 0.3s; }
+        button:hover { opacity: 0.8; }
+        .tab-bar { display: flex; gap: 5px; margin-bottom: 15px; }
+        .tab-btn { flex: 1; padding: 10px; background: #333; border-radius: 8px; cursor: pointer; font-size: 11px; text-align: center; }
+        .active { background: var(--gold); color: #000; }
+        .hidden { display: none !important; }
+        .status-msg { position: fixed; top: 10px; left: 5%; width: 90%; background: var(--green); color: #000; padding: 12px; border-radius: 8px; text-align: center; font-weight: bold; z-index: 9999; display: none; }
+        .modal { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:5000; display:flex; align-items:center; justify-content:center; }
+        .star-rating { color: var(--gold); font-size: 24px; text-align: center; cursor: pointer; }
+        .badge { font-size: 10px; padding: 2px 5px; border: 1px solid var(--gold); border-radius: 4px; color: var(--gold); }
+        .admin-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #444; padding: 10px 0; }
+        .switch-container { background: #000; padding: 15px; border-radius: 10px; border: 1px solid var(--gold); margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+<div id="notify" class="status-msg"></div>
+
+<div id="auth-ui" class="container">
+    <div class="card">
+        <h2 style="text-align:center; color:var(--gold);">NEXUS v36</h2>
+        <div id="login-box">
+            <input type="email" id="l-email" placeholder="Email Address">
+            <input type="password" id="l-pass" placeholder="Password">
+            <button onclick="auth('login')">LOGIN</button>
+            <p onclick="toggleAuth()" style="text-align:center; font-size:12px; cursor:pointer;">New here? Create Account</p>
+        </div>
+        <div id="signup-box" class="hidden">
+            <select id="s-role"><option value="Buyer">I want to Buy</option><option value="Seller">I want to be a Merchant</option></select>
+            <input id="s-name" placeholder="Full Name">
+            <input id="s-email" placeholder="Email Address">
+            <input type="password" id="s-pass" placeholder="Create Password">
+            <input id="s-phone" placeholder="Phone Number">
+            <button onclick="auth('signup')">SIGN UP</button>
+            <p onclick="toggleAuth()" style="text-align:center; cursor:pointer;">Back to Login</p>
+        </div>
+    </div>
+</div>
+
+<div id="main-ui" class="container hidden">
+    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+            <b id="u-display-name"></b> <span id="u-badge"></span><br>
+            <small id="u-stats" style="color:var(--gold);"></small>
+        </div>
+        <button onclick="logout()" style="width:auto; background:var(--red); color:white;">LOGOUT</button>
+    </div>
+
+    <div class="tab-bar">
+        <div class="tab-btn active" onclick="tab(0)">P2P MARKET</div>
+        <div id="merchant-tab" class="tab-btn hidden" onclick="tab(1)">MERCHANT PANEL</div>
+        <div class="tab-btn" onclick="tab(2)">WALLETS</div>
+        <div class="tab-btn" onclick="tab(3)">TRADES</div>
+    </div>
+
+    <div id="tab0">
+        <div id="market-list"></div>
+    </div>
+
+    <div id="tab1" class="hidden">
+        <div class="card">
+            <h3>Escrow Deposit</h3>
+            <p style="font-size:11px; color:#aaa;">Deposit coins here to list ads (unless Admin disables Escrow).</p>
+            <select id="dep-coin" onchange="showDepAddr()"></select>
+            <div id="dep-addr" style="font-family:monospace; background:#000; padding:10px; margin:5px 0; border-radius:5px;">Select a coin</div>
+            <input type="number" id="dep-amt" placeholder="Amount Sent">
+            <button onclick="submitDeposit()">I HAVE DEPOSITED</button>
+        </div>
+        <div class="card">
+            <h3>Post New Ad</h3>
+            <select id="ad-coin"></select>
+            <input type="number" id="ad-qty" placeholder="Quantity">
+            <input type="number" id="ad-price" placeholder="Price per unit">
+            <button onclick="submitAd()">POST AD</button>
+        </div>
+    </div>
+
+    <div id="tab2" class="hidden">
+        <div class="card">
+            <h3>My Receiving Wallets</h3>
+            <div id="wallet-inputs"></div>
+            <button onclick="saveWallets()">SAVE WALLETS</button>
+        </div>
+    </div>
+
+    <div id="tab3" class="hidden">
+        <div id="trade-history"></div>
+    </div>
+</div>
+
+<div id="admin-ui" class="container hidden">
+    <div class="switch-container">
+        <h3>Master Controls</h3>
+        <div class="admin-row">
+            <span>Global Escrow System</span>
+            <select id="global-escrow-toggle" style="width:auto;" onchange="updateGlobalEscrow()">
+                <option value="ON">ENABLED (Strict)</option>
+                <option value="OFF">DISABLED (No Balance Check)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Pending Tasks</h3>
+        <div id="admin-pending"></div>
+    </div>
+
+    <div class="card">
+        <h3>User Management</h3>
+        <div id="admin-users"></div>
+    </div>
+
+    <button onclick="logout()" style="background:var(--red); color:white;">EXIT ADMIN</button>
+</div>
+
+<div id="review-modal" class="modal hidden">
+    <div class="card" style="width:90%;">
+        <h3 style="text-align:center;">Rate this Merchant</h3>
+        <div id="star-input" class="star-rating">
+            <span onclick="setStars(1)">☆</span><span onclick="setStars(2)">☆</span><span onclick="setStars(3)">☆</span><span onclick="setStars(4)">☆</span><span onclick="setStars(5)">☆</span>
+        </div>
+        <input id="rev-comment" placeholder="Write a short review...">
+        <button onclick="submitFinalReview()">SUBMIT RATING</button>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyYxUqNLL0SPlcvVlz2KDlNtSxOaZiP7JE5xjtKYi7crl69MfqTEyE2wXL4SZRkOTAa/exec";
+    let user, settings, adminData, currentTradeId, selectedRating = 0;
+
+    function notify(m, c="var(--green)"){ const n=document.getElementById('notify'); n.innerText=m; n.style.background=c; n.style.display="block"; setTimeout(()=>n.style.display="none",3000); }
+    function toggleAuth(){ document.getElementById('login-box').classList.toggle('hidden'); document.getElementById('signup-box').classList.toggle('hidden'); }
+    function tab(n){ [0,1,2,3].forEach(i=>document.getElementById('tab'+i).classList.toggle('hidden', i!==n)); document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',i===n)); }
+    function logout(){ localStorage.clear(); location.reload(); }
+
+    async function auth(act){
+        let p = {
+            action: act,
+            email: document.getElementById(act==='login'?'l-email':'s-email').value,
+            pass: document.getElementById(act==='login'?'l-pass':'s-pass').value,
+            name: document.getElementById('s-name').value,
+            role: document.getElementById('s-role').value,
+            phone: document.getElementById('s-phone').value
+        };
+        const r = await fetch(SCRIPT_URL, {method:'POST', body:JSON.stringify(p)});
+        const d = await r.json();
+        if(d.status==='user' || d.status==='admin'){ localStorage.setItem('nexus_sess', JSON.stringify(p)); init(d); }
+        else notify(d.msg, "var(--red)");
+    }
+
+    function init(d){
+        settings = d.settings;
+        document.getElementById('auth-ui').classList.add('hidden');
+        if(d.status==='user'){
+            user = d.user;
+            document.getElementById('main-ui').classList.remove('hidden');
+            document.getElementById('u-display-name').innerText = user.name;
+            document.getElementById('u-stats').innerText = `⭐ ${user.rating} | ${user.trades} Trades`;
+            if(user.role === 'Seller') document.getElementById('merchant-tab').classList.remove('hidden');
+            renderMarket(d.allAds);
+            renderHistory(d.history);
+            loadSettings();
+        } else {
+            adminData = d;
+            document.getElementById('admin-ui').classList.remove('hidden');
+            document.getElementById('global-escrow-toggle').value = settings.GlobalEscrow;
+            renderAdmin();
+        }
+    }
+
+    function renderMarket(ads){
+        let h = "";
+        ads.forEach((ad, i) => {
+            if(i === 0 || ad[4] !== 'ACTIVE') return;
+            h += `<div class="card">
+                <b>${ad[2]}</b> <span class="badge">PRICE: ${settings.CurrencySymbol}${ad[3]}</span><br>
+                <small>Merchant: ${ad[1]}</small>
+                <button style="margin-top:10px;" onclick="requestBuy('${ad[0]}','${ad[1]}','${ad[2]}','${ad[5]}')">BUY NOW</button>
+            </div>`;
+        });
+        document.getElementById('market-list').innerHTML = h || "<p style='text-align:center;'>No active ads.</p>";
+    }
+
+    function renderHistory(h){
+        let s = "";
+        h.reverse().forEach(r => {
+            let reviewBtn = (r[5]==='Completed' && !r[10] && r[1] === user.email) ? `<button onclick="openReview('${r[0]}')" style="width:auto; padding:5px 10px; font-size:11px;">RATE TRADE</button>` : "";
+            s += `<div class="card">
+                <div style="display:flex; justify-content:space-between;">
+                    <b>${r[4]} ${r[3]}</b>
+                    <span style="color:${r[5]==='Completed'? 'var(--green)':'var(--gold)'}">${r[5]}</span>
+                </div>
+                <small>ID: ${r[0]} | Date: ${new Date(r[6]).toLocaleDateString()}</small>
+                ${reviewBtn}
+            </div>`;
+        });
+        document.getElementById('trade-history').innerHTML = s;
+    }
+
+    function openReview(id){ currentTradeId = id; document.getElementById('review-modal').classList.remove('hidden'); }
+    function setStars(n){ selectedRating = n; const stars = document.getElementById('star-input').children; for(let i=0; i<5; i++) stars[i].innerText = i < n ? "★" : "☆"; }
+    
+    async function submitFinalReview(){
+        await fetch(SCRIPT_URL, {method:'POST', body:JSON.stringify({action:'submitReview', transId: currentTradeId, rating: selectedRating, review: document.getElementById('rev-comment').value})});
+        notify("Review Submitted!");
+        document.getElementById('review-modal').classList.add('hidden');
+        location.reload();
+    }
+
+    function renderAdmin(){
+        let p = "";
+        adminData.trans.forEach(r => {
+            if(r[5] === 'Pending') p += `<div class="card">${r[4]} - ${r[1]} (${r[2]} ${r[3]}) <button onclick="adminAction('${r[0]}')">APPROVE/RELEASE</button></div>`;
+        });
+        document.getElementById('admin-pending').innerHTML = p || "No pending tasks.";
+    }
+
+    async function updateGlobalEscrow(){
+        const val = document.getElementById('global-escrow-toggle').value;
+        settings.GlobalEscrow = val;
+        await fetch(SCRIPT_URL, {method:'POST', body:JSON.stringify({action:'updateSettings', settings: settings})});
+        notify("Global Escrow is now " + val);
+    }
+
+    async function adminAction(id){
+        await fetch(SCRIPT_URL, {method:'POST', body:JSON.stringify({action:'approveAction', id: id})});
+        notify("Action Approved!");
+        location.reload();
+    }
+
+    function loadSettings(){
+        const coins = Object.keys(settings).filter(k => !['Commission','WithdrawCommission','AdminBankName','AdminAccountNum','AdminAccountName','CurrencySymbol','GlobalEscrow'].includes(k));
+        let opt = ""; coins.forEach(c => opt += `<option value="${c}">${c}</option>`);
+        document.getElementById('dep-coin').innerHTML = opt;
+        document.getElementById('ad-coin').innerHTML = opt;
+        showDepAddr();
+    }
+    function showDepAddr(){ document.getElementById('dep-addr').innerText = settings[document.getElementById('dep-coin').value]; }
+
+    async function submitDeposit(){
+        const p = { action: 'merchantDeposit', email: user.email, amt: document.getElementById('dep-amt').value, coin: document.getElementById('dep-coin').value };
+        await fetch(SCRIPT_URL, {method:'POST', body:JSON.stringify(p)});
+        notify("Deposit Request Sent!");
+    }
+
+    async function submitAd(){
+        const p = { action: 'postAd', email: user.email, coin: document.getElementById('ad-coin').value, qty: document.getElementById('ad-qty').value, price: document.getElementById('ad-price').value };
+        const r = await fetch(SCRIPT_URL, {method:'POST', body:JSON.stringify(p)});
+        const d = await r.json();
+        notify(d.msg, d.status==='ok'?"var(--green)":"var(--red)");
+    }
+
+    window.onload = () => {
+        const s = localStorage.getItem('nexus_sess');
+        if(s){ const c = JSON.parse(s); fetch(SCRIPT_URL,{method:'POST', body:JSON.stringify({action:'login', email:c.email, pass:c.pass})}).then(r=>r.json()).then(d=>init(d)); }
+    };
+</script>
+</body>
+</html>
